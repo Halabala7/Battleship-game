@@ -1,45 +1,53 @@
-# Gra w Statki (C++) – Projekt Konsolowy
+# 🚢 Battleship Game (C++) – Console Project
 
-## 📌 Opis projektu
+## Project Overview
 
-Ten projekt to konsolowa gra w statki, napisana w języku C++ jako część nauki programowania w trakcie pierwszego roku studiów na Politechnice Śląskiej. 
-Głównym celem było praktykowanie **programowania obiektowego (OOP)**, zrozumienie jego zalet oraz stworzenie solidnej podstawy do dalszej rozbudowy i dokumentowania projektów.
+This project is a console-based Battleship game written in C++ during my first year of studies at the Silesian University of Technology. 
+The primary objective of this project was to practice **Object-Oriented Programming (OOP)** concepts, understand its core advantages, and establish a solid architectural foundation for future scalability and documentation.
 
-Projekt zakłada rywalizację gracza z prostą **SI**, posiadającą losowy system ataku i automatyczne rozmieszczanie statków.
+The game features a Single-Player mode where the user competes against a basic **SI** that utilizes a randomized attack system and automated ship placement.
 
-## ⚙️ Technologie i koncepcje
+---
 
-- **Język programowania**: C++
-- **Środowisko**: Aplikacja konsolowa
-- **Zastosowane paradygmaty**:
-  - Programowanie obiektowe (OOP)
-  - Dziedziczenie (klasa `Player`, `Human`, `Si`)
-  - Polimorfizm (wirtualne funkcje do ruchów gracza)
-  - Kapsułkowanie (statki przechowują swoje stany wewnętrznie)
-- **Modularna struktura kodu** z klasami: `Game`, `Player`, `Board`, `Ship`, `Human`, `Si`
+## Technologies & Concepts
 
-## 🎮 Tryby gry
+- **Programming Language**: C++
+- **Environment**: Console Application
+- **Applied Paradigms**:
+  - Object-Oriented Programming (OOP)
+  - **Inheritance** (`Player` base class, derived `Human` and `AI` classes)
+  - **Polymorphism** (Virtual functions handling player turns and moves)
+  - **Encapsulation** (Ships and boards managing their internal states securely)
+- **Modular Code Structure** split into logical classes: `Game`, `Player`, `Board`, `Ship`, `Human`, `AI`
 
-- [x] Gracz vs SI  
-- [ ] Gracz vs Gracz (w trakcie rozwoju)
+---
 
-## 🚧 Planowane funkcje i rozwój
+## Game Modes
 
-Projekt będzie rozwijany o następujące funkcjonalności:
+- [x] Player vs AI  
+- [ ] Player vs Player (Planned / In Development)
 
-- [ ] Ręczne rozmieszczanie statków przez gracza
-- [ ] Wersja dwuosobowa (Player vs Player) na jednym komputerze
-- [ ] Ulepszenie sztucznej inteligencji (bardziej strategiczne ataki)
-- [ ] Obsługa zapisu i odczytu stanu gry
-- [ ] Interaktywne menu i wybór trybu gry
-- [ ] Graficzna reprezentacja planszy w wersji terminalowej (np. z użyciem kolorów)
+---
 
-## 🧠 Czego się nauczyłem?
+## Roadmap & Future Features
 
-- Projektowania klas i dziedziczenia
-- Rozdzielania logiki gry od interfejsu użytkownika
-- Tworzenia przejrzystej i rozszerzalnej architektury kodu
-- Tworzenia dokumentacji technicznej i planowania dalszego rozwoju projektu
+The project is slated for further development with the following enhancements:
 
+- [ ] Manual ship placement for the human player.
+- [ ] Local hot-seat multiplayer mode (Player vs Player).
+- [ ] Enhanced AI algorithms (implementing hunting/strategic attack logic).
+- [ ] Game state save and load system (File I/O).
+- [ ] Interactive terminal menu and mode selection interface.
+- [ ] Improved visual board representation using terminal colors (ANSI escape codes).
 
+---
 
+## Key Takeaways & Skills Earned
+
+- Designing robust class hierarchies and leveraging inheritance effectively.
+- Separating core game logic from the user interface (UI/Console output).
+- Creating clean, maintainable, and highly extensible code architecture.
+- Writing technical documentation and managing structured project roadmaps.
+- Separating core game logic from the user interface (UI/Console output).
+- Creating clean, maintainable, and highly extensible code architecture.
+- Writing technical documentation and managing structured project roadmaps.
