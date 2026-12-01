@@ -54,6 +54,23 @@ int readChoice(int minValue, int maxValue)
     }
 }
 
+bool readYesNo()
+{
+    while(true)
+    {
+        string input = readLine();
+        if(input == "t" || input == "T")
+        {
+            return true;
+        }
+        if(input == "n" || input == "N")
+        {
+            return false;
+        }
+        cout<<"musisz podac t lub n: ";
+    }
+}
+
 enum class AttackResult
 {
     Miss,
@@ -101,6 +118,7 @@ class Player
         explicit Player(const string& name);
         virtual ~Player() = default;
         void autoShipPlacement(Board& board);
+        void manualShipPlacement(Board& board);
         virtual bool makeMove(Board& enemyBoard) = 0;
         static bool parseCoordinate(const string& position, int& row, int& col);
         static string formatCoordinate(int row, int col);
@@ -127,6 +145,8 @@ class Game
         unique_ptr<Player> player2;
         void startGameVsSi();
         void startGameVsHuman();
+        bool chooseShipPlacement();
+        void placeShips(Player& player, Board& board);
     public:
         explicit Game(int gamemode);
 };
@@ -171,7 +191,7 @@ void Game::startGameVsSi()
     cout<<"grasz z SI\n";
 
     Board humanBoard;
-    player1->autoShipPlacement(humanBoard);
+    placeShips(*player1, humanBoard);
     cout<<"plansza gracza: \n";
     humanBoard.printMap(true);
     cout<<endl;
@@ -208,6 +228,24 @@ void Game::startGameVsSi()
     humanBoard.printMap(true);
     cout<<"\nplansza komputera: "<<endl;
     siBoard.printMap(true);
+}
+
+bool Game::chooseShipPlacement()
+{
+    cout<<"czy chcesz ustawic samodzielnie statki? [t/n]: ";
+    return readYesNo();
+}
+
+void Game::placeShips(Player& player, Board& board)
+{
+    if(chooseShipPlacement())
+    {
+        player.manualShipPlacement(board);
+    }
+    else
+    {
+        player.autoShipPlacement(board);
+    }
 }
 
 void Game::startGameVsHuman()
@@ -459,6 +497,44 @@ void Player::autoShipPlacement(Board& board)
         } while(!board.checkShipPlace(x, y, isVertical, size));
         board.addShipToBoard(Ship(x, y, isVertical, size));
     }
+}
+
+void Player::manualShipPlacement(Board& board)
+{
+    cout<<"\nreczne wstawianie statkow\n";
+    cout<<"podaj pole poczatkowe statku, a nastepnie kierunek:\n";
+    cout<<"statek poziomy rozciaga sie w prawo, pionowy w dol\n";
+    for(int size : SHIP_SIZES)
+    {
+        while(true)
+        {
+            cout<<"\n";
+            board.printMap(true);
+            cout<<"statek "<<size<<"-polowy, pole poczatkowe [A-I][1-9]: ";
+            int row, col;
+            if(!parseCoordinate(readLine(), row, col))
+            {
+                cout<<"bledna wspolrzedna\n";
+                continue;
+            }
+
+            bool isVertical = false;
+            if(size > 1)
+            {
+                cout<<"kierunek: [1] poziomo, [2] pionowo: ";
+                isVertical = readChoice(1, 2) == 2;
+            }
+
+            if(!board.checkShipPlace(col, row, isVertical, size))
+            {
+                cout<<"statek wychodzi poza plansze lub styka sie z innym statkiem\n";
+                continue;
+            }
+            board.addShipToBoard(Ship(col, row, isVertical, size));
+            break;
+        }
+    }
+    cout<<"\nwszystkie statki ustawione!\n";
 }
 
 unsigned int readSeed(int argc, char** argv)

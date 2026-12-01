@@ -5,6 +5,14 @@ BIN="${1:?usage: smoke_test.sh <path-to-binary>}"
 FAILED=0
 OUTPUT=""
 
+lines() {
+    printf '%s\n' "$@"
+}
+
+count() {
+    grep -oF -- "$1" <<< "$OUTPUT" | wc -l
+}
+
 all_coordinates() {
     for row in A B C D E F G H I; do
         for col in 1 2 3 4 5 6 7 8 9; do
@@ -49,26 +57,24 @@ check() {
 }
 
 test_full_game_vs_ai() {
-    run_game 1 < <(echo 1; all_coordinates; echo 0) &&
+    run_game 1 < <(lines 1 n; all_coordinates; lines 0) &&
     expect "koniec gry! wygrywa:" &&
     expect "do zobaczenia!"
 }
 
 test_invalid_coordinates_rejected() {
-    run_game 2 < <(printf '1
-Z1\nA0\nA10\nhello\n') &&
-    [ "$(grep -c "bledna wspolrzedna" <<< "$OUTPUT")" -eq 4 ] &&
+    run_game 2 < <(lines 1 n Z1 A0 A10 hello) &&
+    [ "$(count "bledna wspolrzedna")" -eq 4 ] &&
     expect "koniec danych wejsciowych"
 }
 
 test_repeated_attack_rejected() {
-    run_game 3 < <(printf '1
-a1\nA1\n') &&
+    run_game 3 < <(lines 1 n a1 A1) &&
     expect "Pozycja juz byla podana!"
 }
 
 test_lowercase_coordinates_accepted() {
-    run_game 4 < <(echo 1; all_coordinates | tr 'A-I' 'a-i') &&
+    run_game 4 < <(lines 1 n; all_coordinates | tr 'A-I' 'a-i') &&
     expect "koniec gry! wygrywa:" &&
     expect_not "bledna wspolrzedna"
 }
@@ -79,36 +85,49 @@ test_eof_exits_cleanly() {
 }
 
 test_menu_exit() {
-    run_game 6 < <(printf '0
-') &&
+    run_game 6 < <(lines 0) &&
     expect "do zobaczenia!" &&
     expect_not "grasz z SI"
 }
 
 test_menu_rejects_invalid_choice() {
-    run_game 7 < <(printf '5
-abc
--1
-
-0
-') &&
-    [ "$(grep -o "podaj liczbe od 0 do 2" <<< "$OUTPUT" | wc -l)" -eq 4 ] &&
+    run_game 7 < <(lines 5 abc -1 "" 0) &&
+    [ "$(count "podaj liczbe od 0 do 2")" -eq 4 ] &&
     expect "do zobaczenia!"
 }
 
 test_menu_returns_after_game() {
-    run_game 8 < <(echo 1; all_coordinates; echo 1; all_coordinates; echo 0) &&
-    [ "$(grep -c "koniec gry! wygrywa:" <<< "$OUTPUT")" -eq 2 ] &&
+    run_game 8 < <(lines 1 n; all_coordinates; lines 1 n; all_coordinates; lines 0) &&
+    [ "$(count "koniec gry! wygrywa:")" -eq 2 ] &&
     expect "do zobaczenia!"
 }
 
-check "menu exit option"                  test_menu_exit
-check "menu rejects invalid choice"       test_menu_rejects_invalid_choice
-check "menu returns after a game"         test_menu_returns_after_game
+test_manual_ship_placement() {
+    run_game 9 < <(lines 1 t A1 1 C1 2 C5 1 I9; all_coordinates) &&
+    expect "wszystkie statki ustawione!" &&
+    expect "koniec gry! wygrywa:" &&
+    expect "A o o o o . . . . ." &&
+    expect "C o . . . o o . . ." &&
+    expect "E o . . . . . . . ." &&
+    expect "I . . . . . . . . o"
+}
+
+test_manual_placement_rejects_invalid() {
+    run_game 10 < <(lines 1 t A7 1 X1 A1 1 B1 1 A5 1 I8 1 C1 2) &&
+    [ "$(count "statek wychodzi poza plansze lub styka sie z innym statkiem")" -eq 4 ] &&
+    [ "$(count "bledna wspolrzedna")" -eq 1 ] &&
+    expect "statek 2-polowy"
+}
+
 check "full game vs AI finishes"          test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
 check "lowercase coordinates accepted"    test_lowercase_coordinates_accepted
 check "EOF exits cleanly"                 test_eof_exits_cleanly
+check "menu exit option"                  test_menu_exit
+check "menu rejects invalid choice"       test_menu_rejects_invalid_choice
+check "menu returns after a game"         test_menu_returns_after_game
+check "manual ship placement"             test_manual_ship_placement
+check "manual placement rejects invalid"  test_manual_placement_rejects_invalid
 
 exit $FAILED
