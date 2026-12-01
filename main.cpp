@@ -2,7 +2,10 @@
 #include <cctype>
 #include <cstdlib>
 #include <ctime>
+#include <fstream>
 #include <iostream>
+#include <iterator>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -159,6 +162,15 @@ bool readYesNo()
     }
 }
 
+enum class MoveOutcome
+{
+    Played,
+    SaveRequested
+};
+
+const string SAVE_COMMAND = "zapisz";
+const string SAVE_HEADER = "STATKI_SAVE 1";
+
 enum class AttackResult
 {
     Miss,
@@ -182,6 +194,8 @@ class Ship
         int getSizeOfShip() const;
         bool registerHit(int x, int y);
         bool isSunk() const;
+        string hitMask() const;
+        bool restoreHits(const string& mask);
 };
 
 class Board
@@ -199,6 +213,8 @@ class Board
         bool isNextToSunkShip(int row, int col) const;
         AttackResult receiveAttack(int row, int col);
         bool areAllShipsSunk() const;
+        void save(ostream& out) const;
+        bool load(istream& in);
 };
 
 class Player
@@ -209,7 +225,7 @@ class Player
         virtual ~Player() = default;
         void autoShipPlacement(Board& board);
         void manualShipPlacement(Board& board);
-        virtual bool makeMove(Board& enemyBoard) = 0;
+        virtual MoveOutcome makeMove(Board& enemyBoard) = 0;
         virtual bool isHuman() const = 0;
         static bool parseCoordinate(const string& position, int& row, int& col);
         static string formatCoordinate(int row, int col);
@@ -219,7 +235,7 @@ class Human : public Player
 {
     public:
         explicit Human(const string& name);
-        bool makeMove(Board& enemyBoard) override;
+        MoveOutcome makeMove(Board& enemyBoard) override;
         bool isHuman() const override { return true; }
 };
 
@@ -232,7 +248,7 @@ class Si : public Player
     public:
         explicit Si(bool smart);
         bool isSmart() const { return smart; }
-        bool makeMove(Board& enemyBoard) override;
+        MoveOutcome makeMove(Board& enemyBoard) override;
         bool isHuman() const override { return false; }
 };
 
@@ -247,12 +263,14 @@ class Game
         void setupVsHuman();
         bool chooseShipPlacement();
         void placeShips(int index);
-        void play();
-        void playHotSeatTurn();
-        void playSingleTurn();
+        MoveOutcome playHotSeatTurn();
+        MoveOutcome playSingleTurn();
         void printSummary() const;
+        bool saveToFile(const string& path) const;
     public:
-        explicit Game(int gamemode);
+        void setup(int gamemode);
+        bool loadFromFile(const string& path);
+        void play(const string& savePath);
 };
 
 void printAttackResult(AttackResult result)
@@ -292,7 +310,7 @@ void waitForEnter(const string& message)
     readLine();
 }
 
-Game::Game(int gamemode)
+void Game::setup(int gamemode)
 {
     if(gamemode == 1)
     {
@@ -302,7 +320,6 @@ Game::Game(int gamemode)
     {
         setupVsHuman();
     }
-    play();
 }
 
 void Game::setupVsSi()
@@ -363,17 +380,21 @@ void Game::placeShips(int index)
     }
 }
 
-void Game::play()
+void Game::play(const string& savePath)
 {
+    cout<<"(wpisz \""<<SAVE_COMMAND<<"\" zamiast wspolrzednej, aby zapisac gre i wrocic do menu)\n";
     while(true)
     {
-        if(hotSeat)
+        MoveOutcome outcome = hotSeat ? playHotSeatTurn() : playSingleTurn();
+        if(outcome == MoveOutcome::SaveRequested)
         {
-            playHotSeatTurn();
-        }
-        else
-        {
-            playSingleTurn();
+            if(saveToFile(savePath))
+            {
+                cout<<colorize("gra zapisana do pliku " + savePath, Color::GREEN)<<"\n";
+                return;
+            }
+            cout<<colorize("nie udalo sie zapisac gry do pliku " + savePath, Color::RED)<<"\n";
+            continue;
         }
 
         if(boards[1 - currentPlayer].areAllShipsSunk())
@@ -385,16 +406,100 @@ void Game::play()
     printSummary();
 }
 
-void Game::playSingleTurn()
+bool Game::saveToFile(const string& path) const
+{
+    ofstream file(path);
+    if(!file)
+    {
+        return false;
+    }
+
+    const Si* si = dynamic_cast<const Si*>(players[1].get());
+    file<<SAVE_HEADER<<"\n";
+    file<<"hotseat "<<hotSeat<<"\n";
+    file<<"smart "<<(si != nullptr && si->isSmart())<<"\n";
+    file<<"current "<<currentPlayer<<"\n";
+    for(int i = 0; i < 2; i++)
+    {
+        file<<players[i]->name<<"\n";
+        boards[i].save(file);
+    }
+    return static_cast<bool>(file);
+}
+
+bool Game::loadFromFile(const string& path)
+{
+    ifstream file(path);
+    string header, key;
+    bool savedHotSeat = false, smart = false;
+    int savedCurrent = 0;
+    if(!getline(file, header) || header != SAVE_HEADER)
+    {
+        return false;
+    }
+    if(!(file>>key>>savedHotSeat) || key != "hotseat" ||
+       !(file>>key>>smart) || key != "smart" ||
+       !(file>>key>>savedCurrent) || key != "current" ||
+       (savedCurrent != 0 && savedCurrent != 1))
+    {
+        return false;
+    }
+    file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+    string names[2];
+    Board loadedBoards[2];
+    for(int i = 0; i < 2; i++)
+    {
+        if(!getline(file, names[i]) || names[i].empty() || !loadedBoards[i].load(file))
+        {
+            return false;
+        }
+        file.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+    if(!savedHotSeat && savedCurrent != 0)
+    {
+        return false;
+    }
+
+    hotSeat = savedHotSeat;
+    currentPlayer = savedCurrent;
+    players[0] = make_unique<Human>(names[0]);
+    if(hotSeat)
+    {
+        players[1] = make_unique<Human>(names[1]);
+    }
+    else
+    {
+        players[1] = make_unique<Si>(smart);
+    }
+    boards[0] = loadedBoards[0];
+    boards[1] = loadedBoards[1];
+
+    cout<<"wczytano gre: "<<players[0]->name<<" vs "<<players[1]->name<<"\n";
+    if(!hotSeat)
+    {
+        cout<<"plansza gracza: \n";
+        boards[0].printMap(true);
+        cout<<"plansza "<<players[1]->name<<": \n";
+        boards[1].printMap(false);
+    }
+    return true;
+}
+
+MoveOutcome Game::playSingleTurn()
 {
     int defender = 1 - currentPlayer;
     cout<<"\n"<<players[currentPlayer]->name<<" atakuje:"<<endl;
-    players[currentPlayer]->makeMove(boards[defender]);
+    if(players[currentPlayer]->makeMove(boards[defender]) == MoveOutcome::SaveRequested)
+    {
+        return MoveOutcome::SaveRequested;
+    }
     cout<<"plansza "<<players[defender]->name<<": "<<endl;
     boards[defender].printMap(players[defender]->isHuman());
+    return MoveOutcome::Played;
 }
 
-void Game::playHotSeatTurn()
+MoveOutcome Game::playHotSeatTurn()
 {
     int defender = 1 - currentPlayer;
     clearScreen();
@@ -405,13 +510,17 @@ void Game::playHotSeatTurn()
     boards[defender].printMap(false);
 
     cout<<"\n"<<players[currentPlayer]->name<<" atakuje:"<<endl;
-    players[currentPlayer]->makeMove(boards[defender]);
+    if(players[currentPlayer]->makeMove(boards[defender]) == MoveOutcome::SaveRequested)
+    {
+        return MoveOutcome::SaveRequested;
+    }
     boards[defender].printMap(false);
 
     if(!boards[defender].areAllShipsSunk())
     {
         waitForEnter("nacisnij Enter, aby zakonczyc ture...");
     }
+    return MoveOutcome::Played;
 }
 
 void Game::printSummary() const
@@ -459,12 +568,16 @@ string Player::formatCoordinate(int row, int col)
     return result;
 }
 
-bool Human::makeMove(Board& enemyBoard)
+MoveOutcome Human::makeMove(Board& enemyBoard)
 {
     while(true)
     {
         cout<<"wybierz pozycje: [A-I][1-9]"<<endl;
         string attackPosition = readLine();
+        if(attackPosition == SAVE_COMMAND)
+        {
+            return MoveOutcome::SaveRequested;
+        }
 
         int row, col;
         if(!parseCoordinate(attackPosition, row, col))
@@ -477,7 +590,7 @@ bool Human::makeMove(Board& enemyBoard)
         printAttackResult(result);
         if(result != AttackResult::AlreadyAttacked)
         {
-            return result != AttackResult::Miss;
+            return MoveOutcome::Played;
         }
     }
 }
@@ -557,7 +670,7 @@ vector<pair<int, int>> Si::findHuntCandidates(const Board& enemyBoard) const
     return allCells;
 }
 
-bool Si::makeMove(Board& enemyBoard)
+MoveOutcome Si::makeMove(Board& enemyBoard)
 {
     vector<pair<int, int>> candidates;
     if(smart)
@@ -573,7 +686,7 @@ bool Si::makeMove(Board& enemyBoard)
     cout<<"SI strzela w "<<formatCoordinate(target.first, target.second)<<endl;
     AttackResult result = enemyBoard.receiveAttack(target.first, target.second);
     printAttackResult(result);
-    return result != AttackResult::Miss;
+    return MoveOutcome::Played;
 }
 
 Ship::Ship(int x, int y, bool isVertical, int size)
@@ -612,6 +725,33 @@ bool Ship::isSunk() const
         {
             return false;
         }
+    }
+    return true;
+}
+
+string Ship::hitMask() const
+{
+    string mask;
+    for(bool hit : hits)
+    {
+        mask += hit ? '1' : '0';
+    }
+    return mask;
+}
+
+bool Ship::restoreHits(const string& mask)
+{
+    if(mask.size() != hits.size())
+    {
+        return false;
+    }
+    for(size_t i = 0; i < mask.size(); i++)
+    {
+        if(mask[i] != '0' && mask[i] != '1')
+        {
+            return false;
+        }
+        hits[i] = mask[i] == '1';
     }
     return true;
 }
@@ -778,6 +918,71 @@ bool Board::areAllShipsSunk() const
     return true;
 }
 
+void Board::save(ostream& out) const
+{
+    for(int row = 1; row <= BOARD_SIZE; row++)
+    {
+        out<<string(&map[row][1], BOARD_SIZE)<<"\n";
+    }
+    out<<ships.size()<<"\n";
+    for(const Ship& ship : ships)
+    {
+        out<<ship.getPositionX()<<" "<<ship.getPositionY()<<" "<<ship.getIsVertical()<<" "
+           <<ship.getSizeOfShip()<<" "<<ship.hitMask()<<"\n";
+    }
+}
+
+bool Board::load(istream& in)
+{
+    const string allowedCells = ".ox#-";
+    for(int row = 1; row <= BOARD_SIZE; row++)
+    {
+        string line;
+        if(!(in>>line) || line.size() != BOARD_SIZE)
+        {
+            return false;
+        }
+        for(int col = 1; col <= BOARD_SIZE; col++)
+        {
+            if(allowedCells.find(line[col - 1]) == string::npos)
+            {
+                return false;
+            }
+            map[row][col] = line[col - 1];
+        }
+    }
+
+    size_t shipCount;
+    if(!(in>>shipCount) || shipCount != size(SHIP_SIZES))
+    {
+        return false;
+    }
+    ships.clear();
+    for(size_t i = 0; i < shipCount; i++)
+    {
+        int x, y, size;
+        bool isVertical;
+        string mask;
+        if(!(in>>x>>y>>isVertical>>size>>mask) || size < 1 || size > BOARD_SIZE)
+        {
+            return false;
+        }
+        int endX = isVertical ? x : x + size - 1;
+        int endY = isVertical ? y + size - 1 : y;
+        if(x < 1 || y < 1 || endX > BOARD_SIZE || endY > BOARD_SIZE)
+        {
+            return false;
+        }
+        Ship ship(x, y, isVertical, size);
+        if(!ship.restoreHits(mask))
+        {
+            return false;
+        }
+        ships.push_back(ship);
+    }
+    return true;
+}
+
 void Player::autoShipPlacement(Board& board)
 {
     cout<<"automatyczne wstawianie statkow\n";
@@ -833,16 +1038,26 @@ void Player::manualShipPlacement(Board& board)
     cout<<"\nwszystkie statki ustawione!\n";
 }
 
-unsigned int readSeed(int argc, char** argv)
+string readOption(int argc, char** argv, const string& option, const string& defaultValue)
 {
     for(int i = 1; i + 1 < argc; i++)
     {
-        if(string(argv[i]) == "--seed")
+        if(argv[i] == option)
         {
-            return static_cast<unsigned int>(strtoul(argv[i + 1], nullptr, 10));
+            return argv[i + 1];
         }
     }
-    return static_cast<unsigned int>(time(nullptr));
+    return defaultValue;
+}
+
+unsigned int readSeed(int argc, char** argv)
+{
+    string seed = readOption(argc, argv, "--seed", "");
+    if(seed.empty())
+    {
+        return static_cast<unsigned int>(time(nullptr));
+    }
+    return static_cast<unsigned int>(strtoul(seed.c_str(), nullptr, 10));
 }
 
 int selectGameMode()
@@ -850,16 +1065,18 @@ int selectGameMode()
     cout<<"\n========== STATKI ==========\n";
     cout<<"[1] graj przeciwko SI\n";
     cout<<"[2] gra dla dwoch graczy\n";
+    cout<<"[3] wczytaj zapisana gre\n";
     cout<<"[0] wyjscie\n";
     cout<<"============================\n";
     cout<<"wybierz opcje: ";
-    return readChoice(0, 2);
+    return readChoice(0, 3);
 }
 
 int main(int argc, char** argv)
 {
     srand(readSeed(argc, argv));
     colorsEnabled = detectColorSupport(argc, argv);
+    const string savePath = readOption(argc, argv, "--save-file", "statki_save.txt");
 
     cout<<colorize("witamy w grze w statki!", Color::BOLD)<<"\n";
 
@@ -868,7 +1085,20 @@ int main(int argc, char** argv)
         int gameMode;
         while((gameMode = selectGameMode()) != 0)
         {
-            Game game(gameMode);
+            Game game;
+            if(gameMode == 3)
+            {
+                if(!game.loadFromFile(savePath))
+                {
+                    cout<<colorize("nie udalo sie wczytac zapisu z pliku " + savePath, Color::RED)<<"\n";
+                    continue;
+                }
+            }
+            else
+            {
+                game.setup(gameMode);
+            }
+            game.play(savePath);
         }
         cout<<"do zobaczenia!\n";
     }

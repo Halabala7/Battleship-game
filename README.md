@@ -46,6 +46,7 @@ The `statki.cbp` project file can also be opened directly in Code::Blocks.
 |--------|-------------|
 | `--seed N` | use a fixed random seed (reproducible games and tests) |
 | `--color` | force colored output even when stdout is not a terminal |
+| `--save-file PATH` | file used to save and load the game (default: `statki_save.txt`) |
 | `--no-color` | disable colors (the `NO_COLOR` environment variable works too) |
 
 Colors are enabled automatically when the game runs in a terminal (on Windows the console's virtual terminal mode is switched on).
@@ -68,6 +69,10 @@ bash tests/smoke_test.sh ./statki
 - **Easy** – shoots at random cells it has not tried yet.
 - **Hard** – hunts on a checkerboard pattern, follows up every hit along the ship's line and skips cells next to sunk ships (ships can never touch).
 
+### Saving the game
+
+Type `zapisz` instead of a coordinate during your turn to save the game and return to the main menu. Choose **[3] wczytaj zapisana gre** in the menu to continue it later.
+
 ### Board legend
 
 | Symbol | Meaning |
@@ -87,7 +92,7 @@ The project is slated for further development with the following enhancements:
 - [x] Manual ship placement for the human player.
 - [x] Local hot-seat multiplayer mode (Player vs Player).
 - [x] Enhanced AI algorithms (implementing hunting/strategic attack logic).
-- [ ] Game state save and load system (File I/O).
+- [x] Game state save and load system (File I/O).
 - [x] Interactive terminal menu and mode selection interface.
 - [x] Improved visual board representation using terminal colors (ANSI escape codes).
 
