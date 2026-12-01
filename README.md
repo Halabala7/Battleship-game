@@ -57,7 +57,7 @@ The project is slated for further development with the following enhancements:
 - [ ] Local hot-seat multiplayer mode (Player vs Player).
 - [ ] Enhanced AI algorithms (implementing hunting/strategic attack logic).
 - [ ] Game state save and load system (File I/O).
-- [ ] Interactive terminal menu and mode selection interface.
+- [x] Interactive terminal menu and mode selection interface.
 - [ ] Improved visual board representation using terminal colors (ANSI escape codes).
 
 ---

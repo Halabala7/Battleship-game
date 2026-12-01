@@ -49,23 +49,26 @@ check() {
 }
 
 test_full_game_vs_ai() {
-    run_game 1 < <(all_coordinates) &&
-    expect "koniec gry! wygrywa:"
+    run_game 1 < <(echo 1; all_coordinates; echo 0) &&
+    expect "koniec gry! wygrywa:" &&
+    expect "do zobaczenia!"
 }
 
 test_invalid_coordinates_rejected() {
-    run_game 2 < <(printf 'Z1\nA0\nA10\nhello\n') &&
+    run_game 2 < <(printf '1
+Z1\nA0\nA10\nhello\n') &&
     [ "$(grep -c "bledna wspolrzedna" <<< "$OUTPUT")" -eq 4 ] &&
     expect "koniec danych wejsciowych"
 }
 
 test_repeated_attack_rejected() {
-    run_game 3 < <(printf 'a1\nA1\n') &&
+    run_game 3 < <(printf '1
+a1\nA1\n') &&
     expect "Pozycja juz byla podana!"
 }
 
 test_lowercase_coordinates_accepted() {
-    run_game 4 < <(all_coordinates | tr 'A-I' 'a-i') &&
+    run_game 4 < <(echo 1; all_coordinates | tr 'A-I' 'a-i') &&
     expect "koniec gry! wygrywa:" &&
     expect_not "bledna wspolrzedna"
 }
@@ -75,6 +78,33 @@ test_eof_exits_cleanly() {
     expect "koniec danych wejsciowych"
 }
 
+test_menu_exit() {
+    run_game 6 < <(printf '0
+') &&
+    expect "do zobaczenia!" &&
+    expect_not "grasz z SI"
+}
+
+test_menu_rejects_invalid_choice() {
+    run_game 7 < <(printf '5
+abc
+-1
+
+0
+') &&
+    [ "$(grep -o "podaj liczbe od 0 do 2" <<< "$OUTPUT" | wc -l)" -eq 4 ] &&
+    expect "do zobaczenia!"
+}
+
+test_menu_returns_after_game() {
+    run_game 8 < <(echo 1; all_coordinates; echo 1; all_coordinates; echo 0) &&
+    [ "$(grep -c "koniec gry! wygrywa:" <<< "$OUTPUT")" -eq 2 ] &&
+    expect "do zobaczenia!"
+}
+
+check "menu exit option"                  test_menu_exit
+check "menu rejects invalid choice"       test_menu_rejects_invalid_choice
+check "menu returns after a game"         test_menu_returns_after_game
 check "full game vs AI finishes"          test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
