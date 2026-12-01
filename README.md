@@ -22,6 +22,26 @@ The game features a Single-Player mode where the user competes against a basic *
 
 ---
 
+## Building & Running
+
+The game is a single translation unit and builds with any C++17 compiler.
+
+**GCC / MinGW / Clang**
+```bash
+g++ -std=c++17 -Wall -Wextra -o statki main.cpp
+./statki
+```
+
+**MSVC (Developer Command Prompt)**
+```bat
+cl /std:c++17 /EHsc main.cpp /Fe:statki.exe
+statki.exe
+```
+
+The `statki.cbp` project file can also be opened directly in Code::Blocks.
+
+---
+
 ## Game Modes
 
 - [x] Player vs AI  
@@ -45,9 +65,6 @@ The project is slated for further development with the following enhancements:
 ## Key Takeaways & Skills Earned
 
 - Designing robust class hierarchies and leveraging inheritance effectively.
-- Separating core game logic from the user interface (UI/Console output).
-- Creating clean, maintainable, and highly extensible code architecture.
-- Writing technical documentation and managing structured project roadmaps.
 - Separating core game logic from the user interface (UI/Console output).
 - Creating clean, maintainable, and highly extensible code architecture.
 - Writing technical documentation and managing structured project roadmaps.

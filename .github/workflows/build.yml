@@ -1,0 +1,26 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile
+        run: |
+          mkdir -p build
+          g++ -std=c++17 -Wall -Wextra -o build/statki main.cpp
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Compile
+        run: |
+          mkdir build
+          cl /nologo /std:c++17 /EHsc /W4 /Fe:build\statki.exe /Fo:build\ main.cpp
