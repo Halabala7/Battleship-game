@@ -120,6 +120,7 @@ class Player
         void autoShipPlacement(Board& board);
         void manualShipPlacement(Board& board);
         virtual bool makeMove(Board& enemyBoard) = 0;
+        virtual bool isHuman() const = 0;
         static bool parseCoordinate(const string& position, int& row, int& col);
         static string formatCoordinate(int row, int col);
 };
@@ -129,6 +130,7 @@ class Human : public Player
     public:
         explicit Human(const string& name);
         bool makeMove(Board& enemyBoard) override;
+        bool isHuman() const override { return true; }
 };
 
 class Si : public Player
@@ -136,17 +138,24 @@ class Si : public Player
     public:
         Si();
         bool makeMove(Board& enemyBoard) override;
+        bool isHuman() const override { return false; }
 };
 
 class Game
 {
     private:
-        unique_ptr<Player> player1;
-        unique_ptr<Player> player2;
-        void startGameVsSi();
-        void startGameVsHuman();
+        unique_ptr<Player> players[2];
+        Board boards[2];
+        int currentPlayer = 0;
+        bool hotSeat = false;
+        void setupVsSi();
+        void setupVsHuman();
         bool chooseShipPlacement();
-        void placeShips(Player& player, Board& board);
+        void placeShips(int index);
+        void play();
+        void playHotSeatTurn();
+        void playSingleTurn();
+        void printSummary() const;
     public:
         explicit Game(int gamemode);
 };
@@ -170,64 +179,66 @@ void printAttackResult(AttackResult result)
     }
 }
 
+void clearScreen()
+{
+    cout<<string(60, '\n');
+}
+
+void waitForEnter(const string& message)
+{
+    cout<<message;
+    readLine();
+}
+
 Game::Game(int gamemode)
 {
     if(gamemode == 1)
     {
-        player1 = make_unique<Human>("Gracz");
-        player2 = make_unique<Si>();
-        startGameVsSi();
+        setupVsSi();
     }
-    else if(gamemode == 2)
+    else
     {
-        player1 = make_unique<Human>("Gracz 1");
-        player2 = make_unique<Human>("Gracz 2");
-        startGameVsHuman();
+        setupVsHuman();
     }
+    play();
 }
 
-void Game::startGameVsSi()
+void Game::setupVsSi()
 {
     cout<<"grasz z SI\n";
+    players[0] = make_unique<Human>("Gracz");
+    players[1] = make_unique<Si>();
 
-    Board humanBoard;
-    placeShips(*player1, humanBoard);
+    placeShips(0);
     cout<<"plansza gracza: \n";
-    humanBoard.printMap(true);
+    boards[0].printMap(true);
     cout<<endl;
 
-    Board siBoard;
-    player2->autoShipPlacement(siBoard);
+    players[1]->autoShipPlacement(boards[1]);
     cout<<"statki SI postawione pomyslnie!\n";
+}
 
-    Player* winner = nullptr;
-    while(winner == nullptr)
+void Game::setupVsHuman()
+{
+    hotSeat = true;
+    cout<<"gra dla dwoch graczy na jednym komputerze\n";
+    for(int i = 0; i < 2; i++)
     {
-        cout<<"gracz atakuje:"<<endl;
-        player1->makeMove(siBoard);
-        cout<<"plansza SI: "<<endl;
-        siBoard.printMap(false);
-        if(siBoard.areAllShipsSunk())
-        {
-            winner = player1.get();
-            break;
-        }
-
-        cout<<"SI atakuje:"<<endl;
-        player2->makeMove(humanBoard);
-        cout<<"plansza gracza: "<<endl;
-        humanBoard.printMap(true);
-        if(humanBoard.areAllShipsSunk())
-        {
-            winner = player2.get();
-        }
+        string defaultName = "Gracz " + to_string(i + 1);
+        cout<<"podaj imie gracza "<<i + 1<<" (Enter = \""<<defaultName<<"\"): ";
+        string name = readLine();
+        players[i] = make_unique<Human>(name.empty() ? defaultName : name);
     }
 
-    cout<<"\nkoniec gry! wygrywa: "<<winner->name<<endl;
-    cout<<"\nplansza gracza: "<<endl;
-    humanBoard.printMap(true);
-    cout<<"\nplansza komputera: "<<endl;
-    siBoard.printMap(true);
+    for(int i = 0; i < 2; i++)
+    {
+        clearScreen();
+        cout<<players[i]->name<<" ustawia statki - przeciwnik nie patrzy!\n";
+        placeShips(i);
+        cout<<"twoja plansza: \n";
+        boards[i].printMap(true);
+        waitForEnter("nacisnij Enter, aby ukryc plansze i przekazac komputer...");
+    }
 }
 
 bool Game::chooseShipPlacement()
@@ -236,21 +247,77 @@ bool Game::chooseShipPlacement()
     return readYesNo();
 }
 
-void Game::placeShips(Player& player, Board& board)
+void Game::placeShips(int index)
 {
     if(chooseShipPlacement())
     {
-        player.manualShipPlacement(board);
+        players[index]->manualShipPlacement(boards[index]);
     }
     else
     {
-        player.autoShipPlacement(board);
+        players[index]->autoShipPlacement(boards[index]);
     }
 }
 
-void Game::startGameVsHuman()
+void Game::play()
 {
-    cout<<"Opcja w trakcie tworzenia"<<endl;
+    while(true)
+    {
+        if(hotSeat)
+        {
+            playHotSeatTurn();
+        }
+        else
+        {
+            playSingleTurn();
+        }
+
+        if(boards[1 - currentPlayer].areAllShipsSunk())
+        {
+            break;
+        }
+        currentPlayer = 1 - currentPlayer;
+    }
+    printSummary();
+}
+
+void Game::playSingleTurn()
+{
+    int defender = 1 - currentPlayer;
+    cout<<"\n"<<players[currentPlayer]->name<<" atakuje:"<<endl;
+    players[currentPlayer]->makeMove(boards[defender]);
+    cout<<"plansza "<<players[defender]->name<<": "<<endl;
+    boards[defender].printMap(players[defender]->isHuman());
+}
+
+void Game::playHotSeatTurn()
+{
+    int defender = 1 - currentPlayer;
+    clearScreen();
+    waitForEnter("tura gracza " + players[currentPlayer]->name + " - nacisnij Enter, gdy bedziesz gotowy...");
+    cout<<"\ntwoja plansza: \n";
+    boards[currentPlayer].printMap(true);
+    cout<<"\nplansza przeciwnika ("<<players[defender]->name<<"): \n";
+    boards[defender].printMap(false);
+
+    cout<<"\n"<<players[currentPlayer]->name<<" atakuje:"<<endl;
+    players[currentPlayer]->makeMove(boards[defender]);
+    boards[defender].printMap(false);
+
+    if(!boards[defender].areAllShipsSunk())
+    {
+        waitForEnter("nacisnij Enter, aby zakonczyc ture...");
+    }
+}
+
+void Game::printSummary() const
+{
+    cout<<"\nkoniec gry! wygrywa: "<<players[currentPlayer]->name<<endl;
+    for(int i = 0; i < 2; i++)
+    {
+        cout<<"\nplansza "<<players[i]->name<<": "<<endl;
+        boards[i].printMap(true);
+    }
 }
 
 Player::Player(const string& name) : name(name) {}

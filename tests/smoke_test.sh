@@ -119,7 +119,36 @@ test_manual_placement_rejects_invalid() {
     expect "statek 2-polowy"
 }
 
-check "full game vs AI finishes"          test_full_game_vs_ai
+hot_seat_turns() {
+    all_coordinates | while read -r cell; do
+        lines "" "$cell" "" "" "$cell" ""
+    done
+}
+
+test_hot_seat_full_game() {
+    run_game 11 < <(lines 2 Ala Ola n "" n ""; hot_seat_turns) &&
+    expect "Ala ustawia statki" &&
+    expect "Ola ustawia statki" &&
+    expect "tura gracza Ala" &&
+    expect "tura gracza Ola" &&
+    grep -qE "koniec gry! wygrywa: (Ala|Ola)" <<< "$OUTPUT"
+}
+
+test_hot_seat_default_names() {
+    run_game 12 < <(lines 2 "" "" n "" n "") &&
+    expect "Gracz 1 ustawia statki" &&
+    expect "tura gracza Gracz 1"
+}
+
+test_hot_seat_hides_enemy_ships() {
+    run_game 13 < <(lines 2 Ala Ola n "" n "" "") &&
+    local enemy_board
+    enemy_board="$(sed -n '/plansza przeciwnika (Ola)/,/^I /p' <<< "$OUTPUT")" &&
+    [ -n "$enemy_board" ] &&
+    ! grep -q "o" <<< "$(tail -n +2 <<< "$enemy_board")"
+}
+
+check "full game vs AI finishes"       test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
 check "lowercase coordinates accepted"    test_lowercase_coordinates_accepted
@@ -129,5 +158,8 @@ check "menu rejects invalid choice"       test_menu_rejects_invalid_choice
 check "menu returns after a game"         test_menu_returns_after_game
 check "manual ship placement"             test_manual_ship_placement
 check "manual placement rejects invalid"  test_manual_placement_rejects_invalid
+check "hot-seat full game"                test_hot_seat_full_game
+check "hot-seat default player names"     test_hot_seat_default_names
+check "hot-seat hides enemy ships"        test_hot_seat_hides_enemy_ships
 
 exit $FAILED
