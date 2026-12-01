@@ -23,7 +23,8 @@ all_coordinates() {
 
 run_game() {
     local seed="$1"
-    OUTPUT="$(timeout 20 "$BIN" --seed "$seed" 2>&1)"
+    shift
+    OUTPUT="$(timeout 20 "$BIN" --seed "$seed" "$@" 2>&1)"
     local status=$?
     if [ "$status" -ne 0 ]; then
         echo "  program exited with status $status"
@@ -184,6 +185,29 @@ test_sunk_ship_is_marked() {
     grep -qE "^[A-I] .*#" <<< "$OUTPUT"
 }
 
+ESC=$'\033'
+
+test_no_colors_when_piped() {
+    run_game 33 < <(lines 1 1 n; all_coordinates) &&
+    expect_not "$ESC["
+}
+
+test_colors_can_be_forced() {
+    run_game 34 --color < <(lines 1 1 n A1 B2 C3) &&
+    expect "$ESC[32mo$ESC[0m" &&
+    expect "$ESC[2m.$ESC[0m"
+}
+
+test_no_color_flag_wins() {
+    run_game 35 --color --no-color < <(lines 1 1 n A1) &&
+    expect_not "$ESC["
+}
+
+test_no_color_env_respected() {
+    NO_COLOR=1 run_game 36 --color < <(lines 1 1 n A1) &&
+    expect_not "$ESC["
+}
+
 check "full game vs AI finishes"          test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
@@ -200,5 +224,9 @@ check "hot-seat hides enemy ships"        test_hot_seat_hides_enemy_ships
 check "smart AI beats random AI"          test_smart_ai_beats_random_ai
 check "smart AI follows up hits"          test_smart_ai_follows_up_hits
 check "sunk ship is marked"               test_sunk_ship_is_marked
+check "no colors when output is piped"    test_no_colors_when_piped
+check "colors can be forced"              test_colors_can_be_forced
+check "--no-color overrides --color"      test_no_color_flag_wins
+check "NO_COLOR env is respected"         test_no_color_env_respected
 
 exit $FAILED
