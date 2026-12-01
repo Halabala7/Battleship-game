@@ -1,0 +1,9 @@
+bin/
+obj/
+build/
+*.exe
+*.o
+*.obj
+*.depend
+*.layout
+statki_save.txt
