@@ -53,7 +53,7 @@ The `statki.cbp` project file can also be opened directly in Code::Blocks.
 
 The project is slated for further development with the following enhancements:
 
-- [ ] Manual ship placement for the human player.
+- [x] Manual ship placement for the human player.
 - [ ] Local hot-seat multiplayer mode (Player vs Player).
 - [ ] Enhanced AI algorithms (implementing hunting/strategic attack logic).
 - [ ] Game state save and load system (File I/O).
