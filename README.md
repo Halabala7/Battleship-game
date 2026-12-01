@@ -85,19 +85,6 @@ Type `zapisz` instead of a coordinate during your turn to save the game and retu
 
 ---
 
-## Roadmap & Future Features
-
-The project is slated for further development with the following enhancements:
-
-- [x] Manual ship placement for the human player.
-- [x] Local hot-seat multiplayer mode (Player vs Player).
-- [x] Enhanced AI algorithms (implementing hunting/strategic attack logic).
-- [x] Game state save and load system (File I/O).
-- [x] Interactive terminal menu and mode selection interface.
-- [x] Improved visual board representation using terminal colors (ANSI escape codes).
-
----
-
 ## Key Takeaways & Skills Earned
 
 - Designing robust class hierarchies and leveraging inheritance effectively.
