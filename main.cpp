@@ -7,12 +7,99 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <io.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 using namespace std;
 
 const int BOARD_SIZE = 9;
 const int SHIP_SIZES[] = {4, 3, 2, 1};
 
 struct InputClosed {};
+
+namespace Color
+{
+    const char* const RESET = "0";
+    const char* const BOLD = "1";
+    const char* const DIM = "2";
+    const char* const RED = "1;31";
+    const char* const GREEN = "32";
+    const char* const YELLOW = "33";
+    const char* const BLUE = "34";
+    const char* const MAGENTA = "35";
+    const char* const CYAN = "36";
+}
+
+bool colorsEnabled = false;
+
+string colorize(const string& text, const char* code)
+{
+    if(!colorsEnabled)
+    {
+        return text;
+    }
+    return string("\033[") + code + "m" + text + "\033[" + Color::RESET + "m";
+}
+
+bool hasEnvironmentVariable(const char* name)
+{
+#ifdef _MSC_VER
+    char* value = nullptr;
+    size_t length = 0;
+    bool found = _dupenv_s(&value, &length, name) == 0 && value != nullptr;
+    free(value);
+    return found;
+#else
+    return getenv(name) != nullptr;
+#endif
+}
+
+bool enableTerminalColors()
+{
+#ifdef _WIN32
+    if(!_isatty(_fileno(stdout)))
+    {
+        return false;
+    }
+    HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    if(output == INVALID_HANDLE_VALUE || !GetConsoleMode(output, &mode))
+    {
+        return false;
+    }
+    return SetConsoleMode(output, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+#else
+    return isatty(fileno(stdout)) != 0;
+#endif
+}
+
+bool hasFlag(int argc, char** argv, const string& flag)
+{
+    for(int i = 1; i < argc; i++)
+    {
+        if(argv[i] == flag)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool detectColorSupport(int argc, char** argv)
+{
+    if(hasFlag(argc, argv, "--no-color") || hasEnvironmentVariable("NO_COLOR"))
+    {
+        return false;
+    }
+    bool terminalSupportsColors = enableTerminalColors();
+    return terminalSupportsColors || hasFlag(argc, argv, "--color");
+}
 
 string readLine()
 {
@@ -173,23 +260,30 @@ void printAttackResult(AttackResult result)
     switch(result)
     {
         case AttackResult::Miss:
-            cout<<"Pudlo!\n";
+            cout<<colorize("Pudlo!", Color::CYAN)<<"\n";
             break;
         case AttackResult::Hit:
-            cout<<"Trafiony!\n";
+            cout<<colorize("Trafiony!", Color::RED)<<"\n";
             break;
         case AttackResult::Sunk:
-            cout<<"Trafiony, zatopiony!\n";
+            cout<<colorize("Trafiony, zatopiony!", Color::MAGENTA)<<"\n";
             break;
         case AttackResult::AlreadyAttacked:
-            cout<<"Pozycja juz byla podana!\n";
+            cout<<colorize("Pozycja juz byla podana!", Color::YELLOW)<<"\n";
             break;
     }
 }
 
 void clearScreen()
 {
-    cout<<string(60, '\n');
+    if(colorsEnabled)
+    {
+        cout<<"\033[2J\033[H";
+    }
+    else
+    {
+        cout<<string(60, '\n');
+    }
 }
 
 void waitForEnter(const string& message)
@@ -322,7 +416,7 @@ void Game::playHotSeatTurn()
 
 void Game::printSummary() const
 {
-    cout<<"\nkoniec gry! wygrywa: "<<players[currentPlayer]->name<<endl;
+    cout<<"\n"<<colorize("koniec gry! wygrywa: " + players[currentPlayer]->name, Color::GREEN)<<endl;
     for(int i = 0; i < 2; i++)
     {
         cout<<"\nplansza "<<players[i]->name<<": "<<endl;
@@ -536,6 +630,27 @@ Board::Board()
     }
 }
 
+const char* cellColor(int row, int col, char cell)
+{
+    if(row == 0 || col == 0)
+    {
+        return Color::BOLD;
+    }
+    switch(cell)
+    {
+        case 'o':
+            return Color::GREEN;
+        case 'x':
+            return Color::RED;
+        case '#':
+            return Color::MAGENTA;
+        case '-':
+            return Color::BLUE;
+        default:
+            return Color::DIM;
+    }
+}
+
 void Board::printMap(bool showShips) const
 {
     for(int i = 0; i <= BOARD_SIZE; i++)
@@ -547,7 +662,7 @@ void Board::printMap(bool showShips) const
             {
                 cell = '.';
             }
-            cout<<cell<<" ";
+            cout<<colorize(string(1, cell), cellColor(i, j, cell))<<" ";
         }
         cout<<endl;
     }
@@ -744,8 +859,9 @@ int selectGameMode()
 int main(int argc, char** argv)
 {
     srand(readSeed(argc, argv));
+    colorsEnabled = detectColorSupport(argc, argv);
 
-    cout<<"witamy w grze w statki!\n";
+    cout<<colorize("witamy w grze w statki!", Color::BOLD)<<"\n";
 
     try
     {

@@ -40,6 +40,22 @@ statki.exe
 
 The `statki.cbp` project file can also be opened directly in Code::Blocks.
 
+### Command-line options
+
+| Option | Description |
+|--------|-------------|
+| `--seed N` | use a fixed random seed (reproducible games and tests) |
+| `--color` | force colored output even when stdout is not a terminal |
+| `--no-color` | disable colors (the `NO_COLOR` environment variable works too) |
+
+Colors are enabled automatically when the game runs in a terminal (on Windows the console's virtual terminal mode is switched on).
+
+### Tests
+
+```bash
+bash tests/smoke_test.sh ./statki
+```
+
 ---
 
 ## Game Modes
@@ -73,7 +89,7 @@ The project is slated for further development with the following enhancements:
 - [x] Enhanced AI algorithms (implementing hunting/strategic attack logic).
 - [ ] Game state save and load system (File I/O).
 - [x] Interactive terminal menu and mode selection interface.
-- [ ] Improved visual board representation using terminal colors (ANSI escape codes).
+- [x] Improved visual board representation using terminal colors (ANSI escape codes).
 
 ---
 
