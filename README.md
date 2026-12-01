@@ -45,7 +45,7 @@ The `statki.cbp` project file can also be opened directly in Code::Blocks.
 ## Game Modes
 
 - [x] Player vs AI  
-- [ ] Player vs Player (Planned / In Development)
+- [x] Player vs Player (local hot-seat)
 
 ---
 
@@ -54,7 +54,7 @@ The `statki.cbp` project file can also be opened directly in Code::Blocks.
 The project is slated for further development with the following enhancements:
 
 - [x] Manual ship placement for the human player.
-- [ ] Local hot-seat multiplayer mode (Player vs Player).
+- [x] Local hot-seat multiplayer mode (Player vs Player).
 - [ ] Enhanced AI algorithms (implementing hunting/strategic attack logic).
 - [ ] Game state save and load system (File I/O).
 - [x] Interactive terminal menu and mode selection interface.
