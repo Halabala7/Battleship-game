@@ -3,7 +3,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <limits>
-/* run this program using the console pauser or add your own getch, system("pause") or input loop */
+
 using namespace std;
 class Game;
 class Ship;
@@ -19,16 +19,12 @@ class Game
         void startGameVsHuman();
         bool chooseShipPlacement();
 
-
     public:
         Player* player1;
         Player* player2;
 
         Game(int gamemode);
         ~Game();
-
-
-
 };
 class Board
 {
@@ -55,20 +51,14 @@ class Player
         bool autoShipPlacement(Board& board);
         virtual bool makeMove(Board& enemyBoard)=0;
         bool isValidCoordinate(const string& position);
-
 };
 class Human : public Player
 {
     bool makeMove(Board& enemyBoard) override;
-
-
-
 };
 class Si : public Player
 {
     bool makeMove(Board& enemyBoard) override;
-
-
 };
 class Ship
 {
@@ -88,19 +78,15 @@ class Ship
 
         bool isHitted(int x, int y);
         bool isSunk() const;
-
 };
 Game::Game(int gamemode)
 {
-    // gra przeciwko SI
     if(gamemode == 1)
     {
         player1 = new Human();
         player2 = new Si();
         startGameVsSi();
-
     }
-    // gra na dwoch graczy
     else if(gamemode == 2)
     {
         player1 = new Human();
@@ -117,28 +103,21 @@ void Game::startGameVsSi()
     cout<<"grasz z SI\n";
 	Board humanBoard;
 
-    //manualne wstawianie statkow
     if(chooseShipPlacement())
     {
         cout<<"w trakcie tworzenia"<<endl;
     }
-    //automatyczne wstawianie statkow
     else
     {
-        
         player1->autoShipPlacement(humanBoard);
         cout<<"plansza gracza: \n";
         humanBoard.printMap(true);
 
         cout<<endl;
-
     }
-    //tworzenie mapy Si
     Board siBoard;
     player2->autoShipPlacement(siBoard);
     cout<<"statki si postawione pomyslnie!\n";
-
-
 
   	while(true)
   	{
@@ -149,8 +128,7 @@ void Game::startGameVsSi()
     		if(siBoard.areAllShipsSunk())
 			{
 				break;
-			}	
-			
+			}
 		}
 		cout<<"plansza SI: "<<endl;
 		siBoard.printMap(false);
@@ -162,17 +140,10 @@ void Game::startGameVsSi()
     		if(siBoard.areAllShipsSunk())
 			{
 				break;
-			}	
+			}
 		}
 		cout<<"plansza gracza: "<<endl;
 		humanBoard.printMap(true);
-    	
-		
-	
-
-		
-		
-		
 	}
 	system("cls");
 	cout<<"koniec gry!"<<endl;
@@ -183,7 +154,7 @@ void Game::startGameVsSi()
 	cout<<endl;
 	cout<<"plansza komputera: "<<endl;
 	siBoard.printMap(false);
-	
+
 	delete player1;
 	delete player2;
 }
@@ -195,51 +166,16 @@ void Game::startGameVsHuman()
 bool Game::chooseShipPlacement()
 {
 	return false;
-	//reszta funkcji stworzona do dalszej rozbudowy programu
-	/*
-	cout<<"Czy chcesz ustawic samodzielnie statki? t/n"<<endl;
-    char placeChoice;
-    while (true)
-    {
-         if (cin>>placeChoice)
-         {
-            if (placeChoice == 't' || placeChoice == 'n')
-            {
-                break;
-            }
-            cout << "musisz podac t lub n!\n";
-
-         }
-         else
-         {
-            cout << "To nie jest litera!\n";
-            cin.clear(); // Wyczysc flage bledu
-            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Zignoruj reszte danych
-         }
-    }
-    if(placeChoice == 't')
-	{
-	    return true;
-	}
-	else if(placeChoice == 'n')
-	{
-
-	    return false;
-	}
-    */
-
 }
 bool Human::makeMove(Board& enemyBoard)
 {
-
 	string atackPosition = "";
-
 
 	while(true)
 	{
 		cout<<"wybierz pozycje: [A-I][1-9]"<<endl;
 		cin>>atackPosition;
-		atackPosition[0] = toupper(atackPosition[0]); //zmiana pierwszej wspolrzednej na duza litere
+		atackPosition[0] = toupper(atackPosition[0]);
 		if(isValidCoordinate(atackPosition))
 		{
 			if(enemyBoard.receiveAttack(atackPosition[0], atackPosition[1]))
@@ -255,7 +191,6 @@ bool Human::makeMove(Board& enemyBoard)
 		{
 			cout<<"bledna wspolrzedna"<<endl;
 		}
-
 	}
 
     return false;
@@ -284,18 +219,15 @@ bool Si::makeMove(Board& enemyBoard)
 
     while (true)
     {
-
-        char xChar = 'A' + rand() % 9; // A-I
-        char yChar = '1' + rand() % 9; // 1-9
+        char xChar = 'A' + rand() % 9;
+        char yChar = '1' + rand() % 9;
 
         attackPosition = "";
         attackPosition += xChar;
         attackPosition += yChar;
-		
+
         if (isValidCoordinate(attackPosition))
         {
-
-
            if(enemyBoard.receiveAttack(xChar, yChar))
 			{
 				return true;
@@ -315,39 +247,27 @@ bool Si::makeMove(Board& enemyBoard)
 }
 Ship::Ship(Board& board, int size) :hits(size, false)
 {
-
-
     this -> size = size;
     int randomX, randomY;
 
-
-        //losowanie czy statek bedzie wstawiony pionowo czy poziomo
         isVertical = (rand() %2)==0;
 
         do
         {
-            randomX = rand() %9 + 1; //losowanie pozycji x i sprawdzenie czy nie wychodzi poza granice
+            randomX = rand() %9 + 1;
             if(randomX + size > 9 && size>1)
             {
-                randomX = randomX - size; //jeœli wychodzi to statek "przesuwamy" bli¿ej
-
+                randomX = randomX - size;
             }
-            randomY = rand() %9 + 1; //losowanie pozycji y i sprawdzenie czy nie wychodzi poza granice
+            randomY = rand() %9 + 1;
             if(randomY + size > 9 && size>1)
             {
-                randomY = randomY - size; //jeœli wychodzi to statek "przesuwamy" bli¿ej
+                randomY = randomY - size;
             }
-
-            //sprawdzamy kolizje z innymi statkami
-
-
             }while(!board.checkShipPlace(randomX,randomY,isVertical, size));
             position[0] = randomX;
             position[1] = randomY;
             board.addShipToBoard(*this);
-
-
-
 }
 
 void Ship::setPositionX(int x){position[0] = x;}
@@ -364,7 +284,6 @@ int Ship::getSizeOfShip() const{return size;}
 
 bool Ship::isHitted(int x, int y)
 {
-
 	for(int i=0;i<getSizeOfShip();i++)
 	{
 		if(getIsVertical())
@@ -382,7 +301,6 @@ bool Ship::isHitted(int x, int y)
 	        	hits[i] = true;
 	            return true;
 	        }
-
 	    }
 	}
 	return false;
@@ -398,7 +316,6 @@ bool Ship::isSunk() const
 }
 Board::Board()
 {
-    //tworzenie podstawy mapy z wspólrzednymi na rogach
      map[0][0] = '/';
 
 		for(int i=1; i<10; i++)
@@ -413,7 +330,6 @@ Board::Board()
 				map[i][j] = '.';
 			}
 		}
-
 }
 
 void Board::printMap(bool showShips)
@@ -424,7 +340,7 @@ void Board::printMap(bool showShips)
 		{
 			if(showShips)
 			{
-				cout<<map[i][j]<<" ";	
+				cout<<map[i][j]<<" ";
 			}
 			else
 			{
@@ -437,7 +353,6 @@ void Board::printMap(bool showShips)
 					cout<<map[i][j]<<" ";
 				}
 			}
-			
 		}
 		cout<<endl;
 	}
@@ -445,42 +360,35 @@ void Board::printMap(bool showShips)
 
 bool Board::checkShipPlace(int randomX, int randomY, int isVertical, int size)
 {
-
-   if(isVertical)  // Statek poziomy
+   if(isVertical)
     {
-        // Sprawdzamy prostokat: szerokosc 3 pola (x-1, x, x+1) x wysokosc (size+2)
-        for(int i = -1; i <= 1; i++)  // Poziome sasiedztwo
+        for(int i = -1; i <= 1; i++)
         {
-            for(int j = -1; j <= size; j++)  // Pionowe sasiedztwo
+            for(int j = -1; j <= size; j++)
             {
                 int checkX = randomX + i;
                 int checkY = randomY + j;
-
 
                 if(map[checkY][checkX] == 'o')
                 {
                     return false;
                 }
-
             }
         }
     }
-    else  // Statek pionowy
+    else
     {
-        // Sprawdzamy prostok¹t: szerokoœæ (size+2) x wysokoœæ 3 pola (y-1, y, y+1)
-        for(int i = -1; i <= size; i++)  // Poziome s¹siedztwo
+        for(int i = -1; i <= size; i++)
         {
-            for(int j = -1; j <= 1; j++)  // Pionowe s¹siedztwo
+            for(int j = -1; j <= 1; j++)
             {
                 int checkX = randomX + i;
                 int checkY = randomY + j;
-
 
                 if(map[checkY][checkX] == 'o')
                 {
                     return false;
                 }
-
             }
         }
     }
@@ -490,7 +398,6 @@ bool Board::checkShipPlace(int randomX, int randomY, int isVertical, int size)
 
 void Board::addShipToBoard(const Ship& ship)
 {
-
     ships.push_back(ship);
     if(ship.getIsVertical())
     {
@@ -505,9 +412,7 @@ void Board::addShipToBoard(const Ship& ship)
         {
             map[ship.getPositionY()][ship.getPositionX() + i] = 'o';
         }
-
     }
-
 }
 
 void Board::printShips()
@@ -518,7 +423,6 @@ void Board::printShips()
         cout<<ships[i].getSizeOfShip()<<" - polowy: "<<map[ships[i].getPositionY()][0]<<ships[i].getPositionX();
         if(ships[i].getIsVertical())
         {
-
             cout<<" pionowo"<<endl;
         }
         else
@@ -531,18 +435,17 @@ void Board::printShips()
 
 bool Board::receiveAttack(int x, int y)
 {
-	x = x - 64; //przeliczamy spowrrotem z kodu ASCII na liczby aby sprawdzić współrzędne na mapie
+	x = x - 64;
 	y = y - 48;
 	if(map[x][y] == 'x' || map[x][y] == '-')
 	{
 		cout<<"pozycja juz byla podana!"<<endl;
-		
 	}
 	for (Ship& ship : ships)
 	{
         if (ship.isHitted(y, x))
 		{
-            map[x][y] = 'x';  // oznaczamy trafienie
+            map[x][y] = 'x';
             if (ship.isSunk())
 				{
                 	cout << "Zatopiono statek!\n";
@@ -556,7 +459,7 @@ bool Board::receiveAttack(int x, int y)
         }
     }
 
-    map[x][y] = '-'; // pudło
+    map[x][y] = '-';
     cout << "Pudlo!\n";
     return false;
 }
@@ -570,10 +473,8 @@ bool Board::areAllShipsSunk() const {
     return true;
 }
 
-
 bool Player::autoShipPlacement(Board& board)
 {
-
     cout<<"automatyczne wstawianie statkow\n";
 
     for(int i=4;i>0;i--)
@@ -586,78 +487,14 @@ bool Player::autoShipPlacement(Board& board)
 
 bool Player::manualShipPlacement(Board& board)
 {
-	//Kod do dalszego rozwoju programu - reczne wstawianie statkow na planszy
-	/*
-    cout<<"Wygenerowano mape, musisz teraz wstawic swoje statki:\n";
-    cout<<"Do wyboru masz 4 rodzaje statkow:\n";
-    cout<<"4 - polowy statek [1szt]\n";
-    cout<<"3 - polowy statek [1szt]\n";
-    cout<<"2 - polowy statek [1szt]\n";
-    cout<<"1 - polowy statek [1szt]\n";
-    cout<<endl;
-
-    cout<<"mapa: \n";
-    cout<<endl;
-    board.printMap();
-    cout<<endl;
-    cout<<"statki wstawiasz za pomoca podania wspolrzednych miejsca na planszy \n";
-    cout<<"wybierasz pomiedzy postawieniem statku poziomo lub pionowo: \n";
-    for(int i=4; i>0 ; i--)
-    {
-        cout<<"wstaw statek "<<i<<" polowy\n";
-    }
-    */
     return false;
 }
 
-
-
-//kod do dalszego rozwoju programu - funkcja wyboru trybu gry
-/*
-int selectGameMode()
-{
-    int gameMode;
-    while (true)
-     {
-         if (cin >> gameMode)
-         {
-            if (gameMode >= 1 && gameMode <= 2)
-            {
-                cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                break;
-            }
-            cout << "Liczba musi byc 1 lub 2!\n";
-         }
-         else
-         {
-            cout << "To nie jest liczba!\n";
-            cin.clear(); // Wyczyœæ flagê b³êdu
-            cin.ignore(numeric_limits<streamsize>::max(), '\n'); // Zignoruj resztê danych
-         }
-     }
-
-    return gameMode;
-}
-
-*/
-
-
-
 int main(int argc, char** argv) {
-
      srand(time(0));
 
 	 cout<<"witamy w grze w statki!\n";
 
-	 //kod do dalszego rozwoju programu
-	 /*
-	 cout<<"Wybierz tryb gry: \n";
-	 cout<<"[1] graj przeciwko SI\n";
-	 cout<<"[2] gra dla dwoch graczy\n";
-
-
-	 int gameMode = selectGameMode();
-	*/
 	int gameMode = 1;
 
 	 switch(gameMode)
@@ -676,9 +513,6 @@ int main(int argc, char** argv) {
 	 		cout<<"nie ma takiej opcji\n";
 	 		return 1;
 	 }
-
-
-
 
 	return 0;
 }
