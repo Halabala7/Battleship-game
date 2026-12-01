@@ -13,7 +13,9 @@ jobs:
       - name: Compile
         run: |
           mkdir -p build
-          g++ -std=c++17 -Wall -Wextra -o build/statki main.cpp
+          g++ -std=c++17 -Wall -Wextra -Werror -o build/statki main.cpp
+      - name: Smoke tests
+        run: bash tests/smoke_test.sh build/statki
 
   build-windows:
     runs-on: windows-latest
@@ -23,4 +25,7 @@ jobs:
       - name: Compile
         run: |
           mkdir build
-          cl /nologo /std:c++17 /EHsc /W4 /Fe:build\statki.exe /Fo:build\ main.cpp
+          cl /nologo /std:c++17 /EHsc /W4 /WX /Fe:build\statki.exe /Fo:build\ main.cpp
+      - name: Smoke tests
+        shell: bash
+        run: bash tests/smoke_test.sh build/statki.exe
