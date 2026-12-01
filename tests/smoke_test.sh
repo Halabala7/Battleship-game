@@ -93,7 +93,7 @@ test_menu_exit() {
 
 test_menu_rejects_invalid_choice() {
     run_game 7 < <(lines 5 abc -1 "" 0) &&
-    [ "$(count "podaj liczbe od 0 do 2")" -eq 4 ] &&
+    [ "$(count "podaj liczbe od 0 do 3")" -eq 4 ] &&
     expect "do zobaczenia!"
 }
 
@@ -208,6 +208,50 @@ test_no_color_env_respected() {
     expect_not "$ESC["
 }
 
+SAVE_DIR="$(mktemp -d)"
+trap 'rm -rf "$SAVE_DIR"' EXIT
+
+test_save_and_load_vs_ai() {
+    local save="$SAVE_DIR/vs_ai.txt"
+    run_game 41 --save-file "$save" < <(lines 1 2 n A1 B1 zapisz 3 A1; all_coordinates; lines 0) &&
+    expect "gra zapisana do pliku" &&
+    expect "wczytano gre: Gracz vs SI (trudne)" &&
+    expect "Pozycja juz byla podana!" &&
+    expect "koniec gry! wygrywa:" &&
+    [ -f "$save" ] && head -1 "$save" | grep -qx "STATKI_SAVE 1"
+}
+
+test_load_restores_board_state() {
+    local save="$SAVE_DIR/state.txt"
+    run_game 42 --save-file "$save" < <(lines 1 1 n A1 zapisz) || return 1
+    local saved_board
+    saved_board="$(sed -n '/^Gracz$/,/^[0-9]*$/p' "$save")"
+    run_game 43 --save-file "$save" < <(lines 3 zapisz) &&
+    [ "$(sed -n '/^Gracz$/,/^[0-9]*$/p' "$save")" = "$saved_board" ]
+}
+
+test_load_missing_file() {
+    run_game 44 --save-file "$SAVE_DIR/missing.txt" < <(lines 3 0) &&
+    expect "nie udalo sie wczytac zapisu" &&
+    expect "do zobaczenia!"
+}
+
+test_load_corrupted_file() {
+    local save="$SAVE_DIR/corrupted.txt"
+    run_game 45 --save-file "$save" < <(lines 1 1 n zapisz) || return 1
+    sed -i '6s/.*/ZZZ/' "$save"
+    run_game 46 --save-file "$save" < <(lines 3 0) &&
+    expect "nie udalo sie wczytac zapisu"
+}
+
+test_save_and_load_hot_seat() {
+    local save="$SAVE_DIR/hot_seat.txt"
+    run_game 47 --save-file "$save" < <(lines 2 Ala Ola n "" n "" "" A1 "" "" zapisz 3 "") &&
+    expect "gra zapisana do pliku" &&
+    expect "wczytano gre: Ala vs Ola" &&
+    [ "$(count "tura gracza Ola")" -eq 2 ]
+}
+
 check "full game vs AI finishes"          test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
@@ -228,5 +272,11 @@ check "no colors when output is piped"    test_no_colors_when_piped
 check "colors can be forced"              test_colors_can_be_forced
 check "--no-color overrides --color"      test_no_color_flag_wins
 check "NO_COLOR env is respected"         test_no_color_env_respected
+
+check "save and load vs AI"               test_save_and_load_vs_ai
+check "load restores board state"         test_load_restores_board_state
+check "load with missing file"            test_load_missing_file
+check "load with corrupted file"          test_load_corrupted_file
+check "save and load hot-seat"            test_save_and_load_hot_seat
 
 exit $FAILED
