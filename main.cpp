@@ -13,6 +13,47 @@ const int SHIP_SIZES[] = {4, 3, 2, 1};
 
 struct InputClosed {};
 
+string readLine()
+{
+    string line;
+    if(!getline(cin, line))
+    {
+        throw InputClosed();
+    }
+    size_t first = line.find_first_not_of(" \t\r");
+    if(first == string::npos)
+    {
+        return "";
+    }
+    size_t last = line.find_last_not_of(" \t\r");
+    return line.substr(first, last - first + 1);
+}
+
+int readChoice(int minValue, int maxValue)
+{
+    while(true)
+    {
+        string input = readLine();
+        bool isNumber = !input.empty() && input.size() <= 3;
+        for(char c : input)
+        {
+            if(!isdigit(static_cast<unsigned char>(c)))
+            {
+                isNumber = false;
+            }
+        }
+        if(isNumber)
+        {
+            int value = stoi(input);
+            if(value >= minValue && value <= maxValue)
+            {
+                return value;
+            }
+        }
+        cout<<"podaj liczbe od "<<minValue<<" do "<<maxValue<<": ";
+    }
+}
+
 enum class AttackResult
 {
     Miss,
@@ -214,11 +255,7 @@ bool Human::makeMove(Board& enemyBoard)
     while(true)
     {
         cout<<"wybierz pozycje: [A-I][1-9]"<<endl;
-        string attackPosition;
-        if(!(cin>>attackPosition))
-        {
-            throw InputClosed();
-        }
+        string attackPosition = readLine();
 
         int row, col;
         if(!parseCoordinate(attackPosition, row, col))
@@ -436,6 +473,17 @@ unsigned int readSeed(int argc, char** argv)
     return static_cast<unsigned int>(time(nullptr));
 }
 
+int selectGameMode()
+{
+    cout<<"\n========== STATKI ==========\n";
+    cout<<"[1] graj przeciwko SI\n";
+    cout<<"[2] gra dla dwoch graczy\n";
+    cout<<"[0] wyjscie\n";
+    cout<<"============================\n";
+    cout<<"wybierz opcje: ";
+    return readChoice(0, 2);
+}
+
 int main(int argc, char** argv)
 {
     srand(readSeed(argc, argv));
@@ -444,7 +492,12 @@ int main(int argc, char** argv)
 
     try
     {
-        Game game(1);
+        int gameMode;
+        while((gameMode = selectGameMode()) != 0)
+        {
+            Game game(gameMode);
+        }
+        cout<<"do zobaczenia!\n";
     }
     catch(const InputClosed&)
     {
