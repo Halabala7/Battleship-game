@@ -1,4 +1,4 @@
-# 🚢 Battleship Game (C++) – Console Project
+# Battleship Game (C++) – Console Project
 
 ## Project Overview
 
