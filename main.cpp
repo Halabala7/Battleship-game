@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <ctime>
@@ -107,6 +108,8 @@ class Board
         bool checkShipPlace(int x, int y, bool isVertical, int size) const;
         void addShipToBoard(const Ship& ship);
         bool isAttacked(int row, int col) const;
+        bool isUnresolvedHit(int row, int col) const;
+        bool isNextToSunkShip(int row, int col) const;
         AttackResult receiveAttack(int row, int col);
         bool areAllShipsSunk() const;
 };
@@ -135,8 +138,13 @@ class Human : public Player
 
 class Si : public Player
 {
+    private:
+        bool smart;
+        vector<pair<int, int>> findTargetCandidates(const Board& enemyBoard) const;
+        vector<pair<int, int>> findHuntCandidates(const Board& enemyBoard) const;
     public:
-        Si();
+        explicit Si(bool smart);
+        bool isSmart() const { return smart; }
         bool makeMove(Board& enemyBoard) override;
         bool isHuman() const override { return false; }
 };
@@ -206,8 +214,10 @@ Game::Game(int gamemode)
 void Game::setupVsSi()
 {
     cout<<"grasz z SI\n";
+    cout<<"wybierz poziom trudnosci: [1] latwy (losowe strzaly), [2] trudny: ";
+    bool smart = readChoice(1, 2) == 2;
     players[0] = make_unique<Human>("Gracz");
-    players[1] = make_unique<Si>();
+    players[1] = make_unique<Si>(smart);
 
     placeShips(0);
     cout<<"plansza gracza: \n";
@@ -324,7 +334,7 @@ Player::Player(const string& name) : name(name) {}
 
 Human::Human(const string& name) : Player(name) {}
 
-Si::Si() : Player("SI") {}
+Si::Si(bool smart) : Player(smart ? "SI (trudne)" : "SI (latwe)"), smart(smart) {}
 
 bool Player::parseCoordinate(const string& position, int& row, int& col)
 {
@@ -378,18 +388,91 @@ bool Human::makeMove(Board& enemyBoard)
     }
 }
 
-bool Si::makeMove(Board& enemyBoard)
+vector<pair<int, int>> Si::findTargetCandidates(const Board& enemyBoard) const
 {
-    vector<pair<int, int>> candidates;
+    vector<pair<int, int>> hits;
     for(int row = 1; row <= BOARD_SIZE; row++)
     {
         for(int col = 1; col <= BOARD_SIZE; col++)
         {
-            if(!enemyBoard.isAttacked(row, col))
+            if(enemyBoard.isUnresolvedHit(row, col))
             {
-                candidates.push_back({row, col});
+                hits.push_back({row, col});
             }
         }
+    }
+
+    vector<pair<int, int>> neighbours;
+    if(hits.size() == 1)
+    {
+        int row = hits[0].first;
+        int col = hits[0].second;
+        neighbours = {{row - 1, col}, {row + 1, col}, {row, col - 1}, {row, col + 1}};
+    }
+    else if(hits.size() > 1)
+    {
+        bool horizontal = hits[0].first == hits[1].first;
+        pair<int, int> first = hits.front();
+        pair<int, int> last = hits.back();
+        if(horizontal)
+        {
+            neighbours = {{first.first, first.second - 1}, {last.first, last.second + 1}};
+        }
+        else
+        {
+            neighbours = {{first.first - 1, first.second}, {last.first + 1, last.second}};
+        }
+    }
+
+    vector<pair<int, int>> candidates;
+    for(const pair<int, int>& cell : neighbours)
+    {
+        bool inside = cell.first >= 1 && cell.first <= BOARD_SIZE && cell.second >= 1 && cell.second <= BOARD_SIZE;
+        if(inside && !enemyBoard.isAttacked(cell.first, cell.second) && !enemyBoard.isNextToSunkShip(cell.first, cell.second))
+        {
+            candidates.push_back(cell);
+        }
+    }
+    return candidates;
+}
+
+vector<pair<int, int>> Si::findHuntCandidates(const Board& enemyBoard) const
+{
+    vector<pair<int, int>> allCells;
+    vector<pair<int, int>> checkerboardCells;
+    for(int row = 1; row <= BOARD_SIZE; row++)
+    {
+        for(int col = 1; col <= BOARD_SIZE; col++)
+        {
+            if(enemyBoard.isAttacked(row, col) || (smart && enemyBoard.isNextToSunkShip(row, col)))
+            {
+                continue;
+            }
+            allCells.push_back({row, col});
+            if((row + col) % 2 == 0)
+            {
+                checkerboardCells.push_back({row, col});
+            }
+        }
+    }
+
+    if(smart && !checkerboardCells.empty())
+    {
+        return checkerboardCells;
+    }
+    return allCells;
+}
+
+bool Si::makeMove(Board& enemyBoard)
+{
+    vector<pair<int, int>> candidates;
+    if(smart)
+    {
+        candidates = findTargetCandidates(enemyBoard);
+    }
+    if(candidates.empty())
+    {
+        candidates = findHuntCandidates(enemyBoard);
     }
 
     pair<int, int> target = candidates[rand() % candidates.size()];
@@ -514,7 +597,28 @@ void Board::addShipToBoard(const Ship& ship)
 
 bool Board::isAttacked(int row, int col) const
 {
-    return map[row][col] == 'x' || map[row][col] == '-';
+    char cell = map[row][col];
+    return cell == 'x' || cell == '-' || cell == '#';
+}
+
+bool Board::isUnresolvedHit(int row, int col) const
+{
+    return map[row][col] == 'x';
+}
+
+bool Board::isNextToSunkShip(int row, int col) const
+{
+    for(int r = max(1, row - 1); r <= min(BOARD_SIZE, row + 1); r++)
+    {
+        for(int c = max(1, col - 1); c <= min(BOARD_SIZE, col + 1); c++)
+        {
+            if(map[r][c] == '#')
+            {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 AttackResult Board::receiveAttack(int row, int col)
@@ -529,7 +633,17 @@ AttackResult Board::receiveAttack(int row, int col)
         if(ship.registerHit(col, row))
         {
             map[row][col] = 'x';
-            return ship.isSunk() ? AttackResult::Sunk : AttackResult::Hit;
+            if(!ship.isSunk())
+            {
+                return AttackResult::Hit;
+            }
+            for(int i = 0; i < ship.getSizeOfShip(); i++)
+            {
+                int partX = ship.getIsVertical() ? ship.getPositionX() : ship.getPositionX() + i;
+                int partY = ship.getIsVertical() ? ship.getPositionY() + i : ship.getPositionY();
+                map[partY][partX] = '#';
+            }
+            return AttackResult::Sunk;
         }
     }
 
