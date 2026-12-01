@@ -57,24 +57,24 @@ check() {
 }
 
 test_full_game_vs_ai() {
-    run_game 1 < <(lines 1 n; all_coordinates; lines 0) &&
+    run_game 1 < <(lines 1 1 n; all_coordinates; lines 0) &&
     expect "koniec gry! wygrywa:" &&
     expect "do zobaczenia!"
 }
 
 test_invalid_coordinates_rejected() {
-    run_game 2 < <(lines 1 n Z1 A0 A10 hello) &&
+    run_game 2 < <(lines 1 1 n Z1 A0 A10 hello) &&
     [ "$(count "bledna wspolrzedna")" -eq 4 ] &&
     expect "koniec danych wejsciowych"
 }
 
 test_repeated_attack_rejected() {
-    run_game 3 < <(lines 1 n a1 A1) &&
+    run_game 3 < <(lines 1 1 n a1 A1) &&
     expect "Pozycja juz byla podana!"
 }
 
 test_lowercase_coordinates_accepted() {
-    run_game 4 < <(lines 1 n; all_coordinates | tr 'A-I' 'a-i') &&
+    run_game 4 < <(lines 1 1 n; all_coordinates | tr 'A-I' 'a-i') &&
     expect "koniec gry! wygrywa:" &&
     expect_not "bledna wspolrzedna"
 }
@@ -97,13 +97,13 @@ test_menu_rejects_invalid_choice() {
 }
 
 test_menu_returns_after_game() {
-    run_game 8 < <(lines 1 n; all_coordinates; lines 1 n; all_coordinates; lines 0) &&
+    run_game 8 < <(lines 1 1 n; all_coordinates; lines 1 1 n; all_coordinates; lines 0) &&
     [ "$(count "koniec gry! wygrywa:")" -eq 2 ] &&
     expect "do zobaczenia!"
 }
 
 test_manual_ship_placement() {
-    run_game 9 < <(lines 1 t A1 1 C1 2 C5 1 I9; all_coordinates) &&
+    run_game 9 < <(lines 1 1 t A1 1 C1 2 C5 1 I9; all_coordinates) &&
     expect "wszystkie statki ustawione!" &&
     expect "koniec gry! wygrywa:" &&
     expect "A o o o o . . . . ." &&
@@ -113,7 +113,7 @@ test_manual_ship_placement() {
 }
 
 test_manual_placement_rejects_invalid() {
-    run_game 10 < <(lines 1 t A7 1 X1 A1 1 B1 1 A5 1 I8 1 C1 2) &&
+    run_game 10 < <(lines 1 1 t A7 1 X1 A1 1 B1 1 A5 1 I8 1 C1 2) &&
     [ "$(count "statek wychodzi poza plansze lub styka sie z innym statkiem")" -eq 4 ] &&
     [ "$(count "bledna wspolrzedna")" -eq 1 ] &&
     expect "statek 2-polowy"
@@ -148,7 +148,43 @@ test_hot_seat_hides_enemy_ships() {
     ! grep -q "o" <<< "$(tail -n +2 <<< "$enemy_board")"
 }
 
-check "full game vs AI finishes"       test_full_game_vs_ai
+ai_wins() {
+    local level="$1" wins=0
+    for seed in 21 22 23 24 25 26 27 28 29 30; do
+        run_game "$seed" < <(lines 1 "$level" n; all_coordinates) || return 1
+        grep -q "wygrywa: SI" <<< "$OUTPUT" && wins=$((wins + 1))
+    done
+    echo "$wins"
+}
+
+test_smart_ai_beats_random_ai() {
+    local easy hard
+    easy="$(ai_wins 1)" && hard="$(ai_wins 2)" || return 1
+    echo "  AI wins out of 10: easy=$easy hard=$hard"
+    [ "$hard" -gt "$easy" ]
+}
+
+test_smart_ai_follows_up_hits() {
+    run_game 31 < <(lines 1 2 n; all_coordinates) &&
+    awk '
+        /^SI strzela w / { shot = $4; getline result
+            if (last_hit != "") {
+                same_row = substr(shot, 1, 1) == substr(last_hit, 1, 1)
+                same_col = substr(shot, 2, 1) == substr(last_hit, 2, 1)
+                if (!same_row && !same_col) { print "  shot " shot " ignores hit at " last_hit; bad = 1 }
+            }
+            last_hit = (result == "Trafiony!") ? shot : ""
+        }
+        END { exit bad }' <<< "$OUTPUT"
+}
+
+test_sunk_ship_is_marked() {
+    run_game 32 < <(lines 1 1 n; all_coordinates) &&
+    expect "Trafiony, zatopiony!" &&
+    grep -qE "^[A-I] .*#" <<< "$OUTPUT"
+}
+
+check "full game vs AI finishes"          test_full_game_vs_ai
 check "invalid coordinates are rejected"  test_invalid_coordinates_rejected
 check "repeated attack is rejected"       test_repeated_attack_rejected
 check "lowercase coordinates accepted"    test_lowercase_coordinates_accepted
@@ -161,5 +197,8 @@ check "manual placement rejects invalid"  test_manual_placement_rejects_invalid
 check "hot-seat full game"                test_hot_seat_full_game
 check "hot-seat default player names"     test_hot_seat_default_names
 check "hot-seat hides enemy ships"        test_hot_seat_hides_enemy_ships
+check "smart AI beats random AI"          test_smart_ai_beats_random_ai
+check "smart AI follows up hits"          test_smart_ai_follows_up_hits
+check "sunk ship is marked"               test_sunk_ship_is_marked
 
 exit $FAILED

@@ -47,6 +47,21 @@ The `statki.cbp` project file can also be opened directly in Code::Blocks.
 - [x] Player vs AI  
 - [x] Player vs Player (local hot-seat)
 
+### AI difficulty
+
+- **Easy** – shoots at random cells it has not tried yet.
+- **Hard** – hunts on a checkerboard pattern, follows up every hit along the ship's line and skips cells next to sunk ships (ships can never touch).
+
+### Board legend
+
+| Symbol | Meaning |
+|:------:|---------|
+| `.` | unknown / water |
+| `o` | your ship |
+| `x` | hit |
+| `#` | sunk ship |
+| `-` | miss |
+
 ---
 
 ## Roadmap & Future Features
@@ -55,7 +70,7 @@ The project is slated for further development with the following enhancements:
 
 - [x] Manual ship placement for the human player.
 - [x] Local hot-seat multiplayer mode (Player vs Player).
-- [ ] Enhanced AI algorithms (implementing hunting/strategic attack logic).
+- [x] Enhanced AI algorithms (implementing hunting/strategic attack logic).
 - [ ] Game state save and load system (File I/O).
 - [x] Interactive terminal menu and mode selection interface.
 - [ ] Improved visual board representation using terminal colors (ANSI escape codes).
